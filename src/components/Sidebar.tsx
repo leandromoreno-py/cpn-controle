@@ -1,4 +1,5 @@
 import { useApp } from '../state/store';
+import { LogoCPN } from './LogoCPN';
 
 export type Pagina =
   | 'quadro'
@@ -75,23 +76,7 @@ export function Sidebar({
       )}
     <nav aria-label="Navegação principal" style={{ ...base, ...posicao }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 6px' }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 32,
-            height: 32,
-            flex: '0 0 32px',
-            borderRadius: 9,
-            background: 'var(--color-gold)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--color-plum-950)',
-            fontWeight: 700,
-          }}
-        >
-          ♥
-        </div>
+        <LogoCPN tamanho={32} raio={9} />
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           <div style={{ color: '#fff', fontWeight: 700, fontSize: 14, lineHeight: 1.2 }}>
             CPN Controle

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useApp } from '../state/store';
+import { LogoCPN } from './LogoCPN';
 
 /**
  * Entrada por conta — o caminho trancado.
@@ -55,24 +56,7 @@ export function Login() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-          <div
-            aria-hidden="true"
-            style={{
-              width: 38,
-              height: 38,
-              flex: '0 0 38px',
-              borderRadius: 10,
-              background: 'var(--color-gold)',
-              color: 'var(--color-plum-950)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 18,
-              fontWeight: 700,
-            }}
-          >
-            ♥
-          </div>
+          <LogoCPN tamanho={38} raio={10} />
           <div>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>CPN Controle</h1>
             <p style={{ margin: 0, color: 'var(--text-dim)', fontSize: 12 }}>
