@@ -1,5 +1,9 @@
 import { useApp } from '../state/store';
+import { useState } from 'react';
 import { LogoCPN } from './LogoCPN';
+import { ModalHistorico, ModalUsuarios } from './acesso/PainelAdmin';
+import { TEMAS } from './acesso/tema';
+import { obterCliente } from '../services/supabase';
 
 export type Pagina =
   | 'quadro'
@@ -33,7 +37,8 @@ export function Sidebar({
   sobreposta: boolean;
   onFechar(): void;
 }) {
-  const { estado, usuarioAtual, sessaoAtiva } = useApp();
+  const { estado, usuarioAtual, sessaoAtiva, perfilLogin } = useApp();
+  const [equipe, setEquipe] = useState<'usuarios' | 'historico' | null>(null);
   const daSessao = new Set(
     estado.pacientes.filter((p) => p.sessaoId === sessaoAtiva.id).map((p) => p.id)
   );
@@ -155,6 +160,45 @@ export function Sidebar({
           );
         })}
       </ul>
+
+      {perfilLogin?.admin && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ color: 'var(--color-plum-300)', fontSize: 11, letterSpacing: '0.08em', padding: '0 12px 4px' }}>
+            EQUIPE · ADMIN
+          </div>
+          {(
+            [
+              ['usuarios', '👥 Usuários dos três apps'],
+              ['historico', '↺ Histórico ALCON · CCG · CPN'],
+            ] as const
+          ).map(([id, nome]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setEquipe(id)}
+              style={{
+                width: '100%',
+                textAlign: 'left',
+                padding: '10px 12px',
+                minHeight: 44,
+                borderRadius: 9,
+                border: 0,
+                cursor: 'pointer',
+                background: 'transparent',
+                color: 'var(--color-plum-200)',
+              }}
+            >
+              {nome}
+            </button>
+          ))}
+        </div>
+      )}
+      {equipe === 'usuarios' && perfilLogin && (
+        <ModalUsuarios supabase={obterCliente()} tema={TEMAS.cpn} eu={perfilLogin} aoFechar={() => setEquipe(null)} />
+      )}
+      {equipe === 'historico' && (
+        <ModalHistorico supabase={obterCliente()} tema={TEMAS.cpn} aoFechar={() => setEquipe(null)} />
+      )}
 
       <div
         style={{

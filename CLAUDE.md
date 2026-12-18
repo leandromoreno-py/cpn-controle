@@ -31,6 +31,8 @@ anamnese, edição de dados da paciente, encerramento de atendimento, sessões,
 configurações de leitos e categorias, exames, arquivadas, histórico de alterações e
 registro inicial com as cinco funções (MR1–MR3, Interno, Staff).
 
+Login unificado com ALCON e CCG (branch `login-unificado`, ver “A entrada é o login unificado”).
+
 Etapa 4 (Supabase) aplicada num projeto real: tabelas, RLS, privilégios, realtime e
 seed conferidos no banco, políticas testadas uma a uma com papel `authenticated`
 simulado. Falta o teste de ponta a ponta pelo app, com conta de verdade. Sem as
@@ -272,32 +274,32 @@ Medicação com próxima dose vencida continua aparecendo em laranja no chip da 
 Alta e transferência arquivam a paciente. **Nada é excluído.** O histórico inteiro fica
 e a paciente pode ser reaberta num leito livre.
 
-### A entrada é identificação, não conta
+### A entrada é o login unificado (ALCON · CCG · CPN)
 
-**Decidido em 22/11/2026.** Pedir e-mail e senha para quem só quer ver se o app
-serve afasta a pessoa antes de ela olhar o quadro. Então quem abre o app recebe uma
-**sessão anônima do Supabase** (`signInAnonymously`) e se identifica na tela de
-registro inicial: função e nome, sem senha. A tela é a mesma nos dois modos.
+**Decidido em 18/12/2026**, substituindo a entrada anônima de 22/11/2026. A sessão
+anônima deixava qualquer pessoa com o endereço ver o quadro inteiro — e o endereço e o
+repositório são públicos. Os três apps passaram a ter **uma conta só**:
 
-A sessão anônima é uma sessão de verdade — tem token e `auth.uid()` —, então o RLS
-continua valendo e cada pessoa fica amarrada ao seu cadastro em `usuarios`. Exige
-**Allow anonymous sign-ins** ligado nas configurações de autenticação do projeto.
+- Primeiro acesso: nome, função (Interno, Residente R1/R2/R3, Staff), login, e-mail
+  (confirmado por link) e senha. Depois, login + senha.
+- Acesso liberado na hora; o administrador revê os cadastros novos em
+  **Equipe · Admin › Usuários** e bloqueia quem não deve usar.
+- Sessão encerrada após **30 minutos sem uso** (aviso aos 28).
+- Histórico por **gatilho no banco** (`public.auditoria_geral`), que registra o usuário
+  real da sessão — além do histórico do próprio app.
+- Retenção: nome e dados clínicos de paciente arquivada há mais de 7 dias, sem
+  alteração no período, são apagados pela rotina diária (`public.aplicar_retencao`).
 
-**O que isso custa:** quem tiver o endereço entra e vê o quadro inteiro. O repositório
-e o endereço do site são públicos, então isso quer dizer qualquer pessoa. Para
-demonstração com nomes inventados, é um preço justo; para paciente real, não existe
-preço justo. O banner do topo deixou de ser precaução e passou a descrever o que o app
-é. **Nenhum dado real entra enquanto a entrada for esta.**
+O CPN mora no banco do ALCON, no esquema **`cpn`** (`VITE_SUPABASE_SCHEMA=cpn`). Contas
+(`public.perfis`), histórico geral e retenção ficam em `public`. As políticas usam
+`public.acesso_ok()`: conta confirmada, com perfil, não bloqueada. `anon` não lê nada.
 
-O caminho de volta é curto, e é por isso que `Login`, `entrarComSenha`, a coluna
-`admin` e `sou_admin()` continuam no código sem uso efetivo: trancar o quadro é ligar a
-entrada por conta de novo, com a tela de identificação seguindo como camada de "quem
-sou eu". Não apague essas partes por parecerem mortas.
+A tela de entrada (`src/components/acesso/`) é a **mesma** nos três repositórios, com a
+paleta de cada app (`TEMAS`). Ao mudar um desses arquivos, copie para os outros dois.
 
-Enquanto a entrada é aberta, a **configuração é aberta**: leitos, categorias, sessões e
-listas aceitam escrita de qualquer pessoa identificada. Restringir a admin faria o app
-parecer quebrado para todos menos a primeira pessoa que entrou. `usuarios` é a exceção
-— cada pessoa só mexe na própria linha, porque é isso que sustenta a assinatura.
+O cadastro em `cpn.usuarios` nasce sozinho do perfil (R1→MR1, R2→MR2, R3→MR3), então o
+registro inicial só aparece no modo local. `cpn.sou_admin()` devolve o admin do login
+unificado. `Login`, `entrarComSenha` e `entrarAnonimo` continuam no código sem uso.
 
 ### Cinco funções fixas, e nada anônimo
 

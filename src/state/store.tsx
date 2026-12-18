@@ -28,7 +28,6 @@ import { ESTADO_VAZIO, persistirDiferencas } from '../services/repositorio';
 import {
   acompanharPresenca,
   aoMudarSessao,
-  entrarAnonimo,
   entrarComSenha,
   garantirUsuario,
   identificar,
@@ -36,6 +35,7 @@ import {
   sessaoAtual as sessaoAuthAtual,
 } from '../services/supabase';
 import { leitosPadrao } from '../services/seed';
+import type { Perfil } from '../components/acesso/tema';
 import { agoraIso, assinatura, novoId } from '../lib/calc';
 
 export type Tema = 'claro' | 'escuro';
@@ -70,6 +70,8 @@ interface Ctx {
   erroEntrada: string | null;
   entrar(email: string, senha: string): Promise<void>;
   sairDaConta(): Promise<void>;
+  /** A conta do login unificado; nula no modo local. */
+  perfilLogin: Perfil | null;
   /** Mensagem de falha de gravação, quando o banco recusa algo. */
   erroGravacao: string | null;
   limparErroGravacao(): void;
@@ -127,7 +129,24 @@ const CHAVE_TEMA = 'cpn-controle:tema';
 const CHAVE_USUARIO = 'cpn-controle:usuario';
 const CHAVE_SESSAO = 'cpn-controle:sessao';
 
-export function AppProvider({ children }: { children: ReactNode }) {
+/** De quem é a sessão, vindo do login unificado (tela comum a ALCON, CCG e CPN). */
+export type IdentidadeLogin = Perfil;
+
+/** R1–R3 do login unificado são as MR1–MR3 do CPN. */
+export function funcaoDoLogin(f: string): FuncaoUsuario {
+  const m: Record<string, FuncaoUsuario> = { R1: 'mr1', R2: 'mr2', R3: 'mr3', Interno: 'interno', Staff: 'staff' };
+  return m[f] ?? 'staff';
+}
+
+export function AppProvider({
+  children,
+  identidade,
+  sairDoLogin,
+}: {
+  children: ReactNode;
+  identidade?: IdentidadeLogin;
+  sairDoLogin?: () => void | Promise<void>;
+}) {
   const repo = useMemo(() => obterRepositorio(), []);
   const multiusuario = supabaseConfigurado();
   const [estado, setEstado] = useState<EstadoApp | null>(null);
@@ -149,58 +168,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [conferindoAuth, setConferindoAuth] = useState(multiusuario);
   const [usuarioLogadoId, setUsuarioLogadoId] = useState<string | null>(null);
   const [presentes, setPresentes] = useState<string[]>([]);
-  const [erroEntrada, setErroEntrada] = useState<string | null>(null);
+  const [erroEntrada] = useState<string | null>(null);
   const [identificacaoConferida, setIdentificacaoConferida] = useState(!multiusuario);
-  const entrandoAnonimo = useRef(false);
 
   // Autenticação, só quando há Supabase configurado.
   //
-  // Não há tela de senha na entrada: quem abre o app recebe uma sessão anônima
-  // do Supabase, e se identifica em seguida pela tela de registro inicial. A
-  // sessão anônima é uma sessão de verdade — tem token e `auth.uid()`, e o RLS
-  // continua valendo. A entrada por conta segue existindo para quando o
-  // serviço quiser trancar o quadro, e assume se a anônima estiver desligada
-  // no projeto.
+  // A entrada é a tela do login unificado (login e senha, conta confirmada por
+  // e-mail), que envolve o app inteiro em main.tsx. Aqui só se lê a sessão que
+  // ela abriu. Não existe mais entrada anônima: com ela, qualquer pessoa com o
+  // endereço via o quadro.
   useEffect(() => {
     if (!multiusuario) return;
     let vivo = true;
-    // Enquanto a entrada anônima está em curso, nenhuma tela de senha pode
-    // aparecer. O Supabase avisa "sessão: nenhuma" assim que o ouvinte é
-    // registrado, antes da entrada terminar — e era esse aviso que fazia a
-    // tela de login piscar e convidar a pessoa a digitar e-mail e senha que
-    // ela não tem.
-    entrandoAnonimo.current = true;
-    void sessaoAuthAtual().then(async (s) => {
+    void sessaoAuthAtual().then((s) => {
       if (!vivo) return;
-      if (s) {
-        entrandoAnonimo.current = false;
-        setSessaoAuth(s);
-        setConferindoAuth(false);
-        return;
-      }
-      try {
-        const nova = await entrarAnonimo();
-        if (vivo && nova) setSessaoAuth(nova);
-      } catch (erro) {
-        if (vivo) setErroEntrada((erro as Error).message);
-      } finally {
-        entrandoAnonimo.current = false;
-        if (vivo) setConferindoAuth(false);
-      }
-    });
-    return aoMudarSessao((s) => {
-      if (s) {
-        entrandoAnonimo.current = false;
-        setSessaoAuth(s);
-        setConferindoAuth(false);
-        return;
-      }
-      // "sem sessão" só vale depois que a tentativa anônima acabou; durante
-      // ela, é só o estado inicial do próprio Supabase.
-      if (entrandoAnonimo.current) return;
-      setSessaoAuth(null);
+      setSessaoAuth(s);
       setConferindoAuth(false);
     });
+    const parar = aoMudarSessao((s) => {
+      setSessaoAuth(s);
+      setConferindoAuth(false);
+    });
+    return () => {
+      vivo = false;
+      parar();
+    };
   }, [multiusuario]);
 
   const autenticado = !multiusuario || sessaoAuth != null;
@@ -232,17 +224,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!multiusuario || !sessaoAuth) return;
     let vivo = true;
-    void garantirUsuario(sessaoAuth)
+    // Com o login unificado, o nome e a função vêm da conta: o cadastro do CPN
+    // é criado (ou acompanha a mudança de MR1 para MR2) sem tela intermediária.
+    const busca = identidade
+      ? identificar(sessaoAuth, funcaoDoLogin(identidade.funcao), identidade.nome)
+      : garantirUsuario(sessaoAuth);
+    void busca
       .then((u) => {
         if (!vivo) return;
         setUsuarioLogadoId(u ? u.id : null);
         setIdentificacaoConferida(true);
+        // O quadro pode ter carregado antes do cadastro existir: recarrega para
+        // o nome aparecer na barra e nas assinaturas.
+        if (identidade && u) void recarregar();
       })
       .catch(() => vivo && setIdentificacaoConferida(true));
     return () => {
       vivo = false;
     };
-  }, [multiusuario, sessaoAuth]);
+  }, [multiusuario, sessaoAuth, identidade, recarregar]);
 
   useEffect(() => {
     if (!repo.inscrever || !autenticado) return;
@@ -367,11 +367,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await entrarComSenha(email, senha);
     },
     sairDaConta: async () => {
-      await sairDoSupabase();
+      // O portão do login unificado sai e volta para a tela de entrada.
+      if (sairDoLogin) await sairDoLogin();
+      else await sairDoSupabase();
       setUsuarioLogadoId(null);
       setEstado(null);
       persistido.current = null;
     },
+    perfilLogin: identidade ?? null,
     erroGravacao,
     limparErroGravacao: () => setErroGravacao(null),
     presentes,

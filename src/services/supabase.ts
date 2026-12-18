@@ -18,17 +18,26 @@ import { COMORBIDADES_PADRAO } from './seed';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+/**
+ * Esquema das tabelas do CPN. No banco unificado (o do ALCON) elas moram em
+ * `cpn`; num projeto só do CPN, em `public`. Login e perfis ficam sempre em
+ * `public`, e os componentes de acesso chamam `schema('public')` explicitamente.
+ */
+export const ESQUEMA = (import.meta.env.VITE_SUPABASE_SCHEMA as string | undefined) || 'public';
 
 export function supabaseConfigurado(): boolean {
   return Boolean(url && chave);
 }
 
-let cliente: SupabaseClient | null = null;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let cliente: SupabaseClient<any, any, any> | null = null;
 
-export function obterCliente(): SupabaseClient {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function obterCliente(): SupabaseClient<any, any, any> {
   if (!cliente) {
     if (!url || !chave) throw new Error('Supabase não configurado: preencha o .env');
     cliente = createClient(url, chave, {
+      db: { schema: ESQUEMA },
       auth: { persistSession: true, autoRefreshToken: true },
     });
   }
@@ -393,7 +402,7 @@ export function criarRepositorioSupabase(): Repositorio {
       // onde moram os bugs difíceis de um quadro em tempo real.
       const canal = db.channel('cpn-controle');
       for (const tabela of TABELAS_TEMPO_REAL) {
-        canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () =>
+        canal.on('postgres_changes', { event: '*', schema: ESQUEMA, table: tabela }, () =>
           aoMudar()
         );
       }
