@@ -87,6 +87,24 @@ export default function App() {
   if (precisaLogin) return <Login />;
 
   if (!pronto) {
+    // Falha ao carregar não pode virar um "Carregando…" eterno: a pessoa acha
+    // que é lentidão e espera. Mostra o motivo e o que fazer.
+    if (erroGravacao) {
+      const esquemaFechado = /schema must be one of/i.test(erroGravacao);
+      return (
+        <div role="alert" style={{ padding: 32, maxWidth: 640, lineHeight: 1.5 }}>
+          <p style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>⚠ O quadro não carregou</p>
+          <p>
+            {esquemaFechado
+              ? 'O banco ainda não libera as tabelas do CPN para o app. No Supabase, em Data API › Exposed schemas, acrescente "cpn" e recarregue a página.'
+              : erroGravacao}
+          </p>
+          <button type="button" className="btn" style={{ marginTop: 16, minHeight: 44 }} onClick={() => window.location.reload()}>
+            Recarregar
+          </button>
+        </div>
+      );
+    }
     return <p style={{ padding: 32 }}>Carregando o quadro…</p>;
   }
 
