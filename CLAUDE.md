@@ -297,6 +297,11 @@ O CPN mora no banco do ALCON, no esquema **`cpn`** (`VITE_SUPABASE_SCHEMA=cpn`).
 A tela de entrada (`src/components/acesso/`) é a **mesma** nos três repositórios, com a
 paleta de cada app (`TEMAS`). Ao mudar um desses arquivos, copie para os outros dois.
 
+**Outros apps** na barra lateral (`AtalhosApps`, no mesmo diretório): ícone e nome dos
+outros dois apps. O link segue a família do endereço aberto: do github.io vai para o
+github.io (mesmo domínio, o login vem junto); da Vercel vai para a Vercel, que é o
+endereço que passa pelo proxy do hospital.
+
 O cadastro em `cpn.usuarios` nasce sozinho do perfil (R1→MR1, R2→MR2, R3→MR3), então o
 registro inicial só aparece no modo local. `cpn.sou_admin()` devolve o admin do login
 unificado. `Login`, `entrarComSenha` e `entrarAnonimo` continuam no código sem uso.

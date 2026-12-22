@@ -2,6 +2,7 @@ import { useApp } from '../state/store';
 import { useState } from 'react';
 import { LogoCPN } from './LogoCPN';
 import { ModalHistorico, ModalUsuarios } from './acesso/PainelAdmin';
+import AtalhosApps from './acesso/AtalhosApps';
 import { TEMAS } from './acesso/tema';
 import { obterCliente } from '../services/supabase';
 
@@ -199,6 +200,14 @@ export function Sidebar({
       {equipe === 'historico' && (
         <ModalHistorico supabase={obterCliente()} tema={TEMAS.cpn} aoFechar={() => setEquipe(null)} />
       )}
+
+      <AtalhosApps
+        atual="cpn"
+        corRotulo="var(--color-plum-300)"
+        corTexto="var(--color-plum-100)"
+        corSuave="var(--color-plum-300)"
+        recuo={0}
+      />
 
       <div
         style={{
