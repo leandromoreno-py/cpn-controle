@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DinamicaUterina, Paciente, StatusPaciente } from '../types';
 import { STATUS_LABEL } from '../types';
 import { useApp } from '../state/store';
+import { LeitoLivre, useAvisoLeito } from './LeitoLivre';
 import { Aviso, Campo, Modal, Secao, Unidade } from './ui';
 import { idadeGestacional } from '../lib/calc';
 import { formatarIntervalo } from './LinhaPaciente';
@@ -59,10 +60,11 @@ export function ModalEditarPaciente({
         setVersao((v) => v + 1);
       }}
       onFechar={onFechar}
-      onSalvar={(mudancas, novoLeitoId) => {
+      onSalvar={(mudancas, novoLeito) => {
         atualizarPaciente(atual.id, mudancas, 'dados cadastrais');
-        if (novoLeitoId && novoLeitoId !== atual.leitoId) {
-          transferirLeito(atual.id, novoLeitoId);
+        const nomeAtual = estado.leitos.find((l) => l.id === atual.leitoId)?.nome ?? '';
+        if (novoLeito && novoLeito.trim().toLowerCase() !== nomeAtual.trim().toLowerCase()) {
+          transferirLeito(atual.id, novoLeito);
         }
         onFechar();
       }}
@@ -102,15 +104,11 @@ function Formulario({
   const [outra, setOutra] = useState('');
   const [du, setDu] = useState<DinamicaUterina | undefined>(paciente.dinamicaUterina);
   const [intervalo, setIntervalo] = useState(paciente.intervaloControleMin);
-  const [leitoId, setLeitoId] = useState(paciente.leitoId ?? '');
-  const [observacoes, setObservacoes] = useState(paciente.observacoes ?? '');
-
-  // Leitos livres da sessão, mais o leito atual da paciente.
-  const leitosDisponiveis = estado.leitos.filter(
-    (l) =>
-      l.sessaoId === sessaoAtiva.id &&
-      (l.id === paciente.leitoId || (l.status === 'livre' && l.ativo))
+  const [leitoNome, setLeitoNome] = useState(
+    estado.leitos.find((l) => l.id === paciente.leitoId)?.nome ?? ''
   );
+  const avisoLeito = useAvisoLeito(leitoNome, paciente.id);
+  const [observacoes, setObservacoes] = useState(paciente.observacoes ?? '');
 
   const previa = idadeGestacional({
     ...paciente,
@@ -143,7 +141,7 @@ function Formulario({
         intervaloControleMin: intervalo,
         observacoes: observacoes.trim() || undefined,
       },
-      leitoId || undefined
+      leitoNome.trim() || undefined
     );
   };
 
@@ -192,15 +190,8 @@ function Formulario({
             })}
           </select>
         </Campo>
-        <Campo label="Leito" span={2}>
-          <select value={leitoId} onChange={(e) => setLeitoId(e.target.value)} aria-label="Leito">
-            {leitosDisponiveis.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nome}
-                {l.id === paciente.leitoId ? ' (atual)' : ''}
-              </option>
-            ))}
-          </select>
+        <Campo label="Leito" span={2} dica={avisoLeito}>
+          <LeitoLivre valor={leitoNome} onChange={setLeitoNome} />
         </Campo>
       </Secao>
 

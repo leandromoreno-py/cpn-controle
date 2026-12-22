@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import type { Categoria, Paciente } from '../types';
 import { useApp } from '../state/store';
+import { LeitoLivre, useAvisoLeito } from './LeitoLivre';
 import { estiloCategoria } from '../lib/contrast';
 import { estiloPainel, usePosicaoAncorada } from './usePosicaoAncorada';
 
 type Pendente =
   | { tipo: 'situacao'; categoria: Categoria }
-  | { tipo: 'transferencia'; leitoId: string }
+  | { tipo: 'transferencia'; nome: string }
   | null;
 
 /**
@@ -38,7 +39,7 @@ export function MenuLeito({
   onMedicacoes(p: Paciente): void;
   onEncerrar(p: Paciente): void;
 }) {
-  const { estado, tema, sessaoAtiva, mudarCategoria, transferirLeito, renomearLeito } =
+  const { estado, tema, mudarCategoria, transferirLeito, renomearLeito } =
     useApp();
   const [pendente, setPendente] = useState<Pendente>(null);
 
@@ -53,38 +54,19 @@ export function MenuLeito({
   const atual = estado.categorias.find((c) => c.id === paciente.categoriaId);
   const leito = estado.leitos.find((l) => l.id === paciente.leitoId);
 
-  const daSessao = estado.leitos.filter(
-    (l) => l.sessaoId === sessaoAtiva.id && l.id !== paciente.leitoId
-  );
-  const livres = daSessao.filter((l) => l.status === 'livre' && l.ativo);
-
-  const ocupantePorLeito = new Map(
-    estado.pacientes
-      .filter((p) => !p.arquivada && p.leitoId)
-      .map((p) => [p.leitoId as string, p.nome])
-  );
-
-  // Mesma regra da admissão: mostrar todos e dizer por que cada um não serve.
-  const motivo = (l: (typeof daSessao)[number]): string | null => {
-    if (!l.ativo) return 'inativo';
-    if (l.status === 'ocupado') return ocupantePorLeito.get(l.id) ?? 'ocupado';
-    if (l.status === 'limpeza') return 'em limpeza';
-    if (l.status === 'bloqueado') return 'bloqueado';
-    return null;
-  };
+  // Destino em texto livre: se o leito não existe na sessão, é criado.
+  const avisoDestino = useAvisoLeito(leitoDestino, paciente.id);
 
   const confirmar = () => {
     if (!pendente) return;
     if (pendente.tipo === 'situacao') {
       mudarCategoria(paciente.id, pendente.categoria.id);
     } else {
-      transferirLeito(paciente.id, pendente.leitoId);
+      transferirLeito(paciente.id, pendente.nome);
     }
     setPendente(null);
     onFechar();
   };
-
-  const nomeDestino = (id: string) => estado.leitos.find((l) => l.id === id)?.nome ?? '';
 
   return (
     <>
@@ -171,9 +153,7 @@ export function MenuLeito({
                 ? `Mudar a situação de ${atual?.descricao ?? atual?.nome ?? '—'} para ${
                     pendente.categoria.descricao ?? pendente.categoria.nome
                   }?`
-                : `Transferir ${paciente.nome} do leito ${leito?.nome ?? '—'} para o leito ${nomeDestino(
-                    pendente.leitoId
-                  )}? O leito ${leito?.nome ?? ''} fica livre.`
+                : `Transferir ${paciente.nome} do leito ${leito?.nome ?? '—'} para o leito ${pendente.nome.trim()}? O leito ${leito?.nome ?? ''} fica livre.`
             }
             onCancelar={() => setPendente(null)}
             onConfirmar={confirmar}
@@ -231,37 +211,26 @@ export function MenuLeito({
                 <label className="sr-only" htmlFor={`destino-${paciente.id}`}>
                   Leito de destino
                 </label>
-                <select
+                <LeitoLivre
                   id={`destino-${paciente.id}`}
-                  value={leitoDestino}
-                  onChange={(ev) => setLeitoDestino(ev.target.value)}
-                >
-                  <option value="">
-                    {livres.length
-                      ? `Escolher entre ${livres.length} livre(s)…`
-                      : 'Nenhum leito livre'}
-                  </option>
-                  {daSessao.map((l) => {
-                    const porque = motivo(l);
-                    return (
-                      <option key={l.id} value={l.id} disabled={porque !== null}>
-                        {l.nome}
-                        {porque ? ` — ${porque}` : ''}
-                      </option>
-                    );
-                  })}
-                </select>
+                  valor={leitoDestino}
+                  onChange={setLeitoDestino}
+                  rotuloAcessivel="Leito de destino"
+                />
               </div>
               <button
                 type="button"
                 className="btn"
                 style={{ height: 32, padding: '0 10px', fontSize: 11.5 }}
-                disabled={!leitoDestino}
-                onClick={() => setPendente({ tipo: 'transferencia', leitoId: leitoDestino })}
+                disabled={!leitoDestino.trim()}
+                onClick={() => setPendente({ tipo: 'transferencia', nome: leitoDestino })}
               >
                 Mover
               </button>
             </div>
+            {leitoDestino.trim() && avisoDestino && (
+              <p style={{ margin: '-6px 0 12px', fontSize: 11, color: 'var(--text-dim)' }}>{avisoDestino}</p>
+            )}
 
             <div style={{ height: 1, background: 'var(--border)', margin: '0 0 8px' }} />
 

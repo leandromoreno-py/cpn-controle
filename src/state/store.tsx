@@ -34,7 +34,6 @@ import {
   sair as sairDoSupabase,
   sessaoAtual as sessaoAuthAtual,
 } from '../services/supabase';
-import { leitosPadrao } from '../services/seed';
 import type { Perfil } from '../components/acesso/tema';
 import { agoraIso, assinatura, novoId } from '../lib/calc';
 
@@ -88,13 +87,16 @@ interface Ctx {
     paciente: Omit<Paciente, 'id' | 'criadoEm' | 'atualizadoEm' | 'arquivada'>;
     controleInicial?: Partial<Controle>;
     exames?: { texto: string; horarioProgramado?: string }[];
+    /** Leito digitado livremente; se não existe na sessão, é criado. */
+    leitoNome?: string;
   }): void;
   atualizarPaciente(id: string, mudancas: Partial<Paciente>, campo?: string): void;
   salvarAnamnese(pacienteId: string, texto: string): void;
   mudarCategoria(pacienteId: string, categoriaId: string): void;
   encerrarAtendimento(pacienteId: string, desfecho: Desfecho): void;
   registrarControle(controle: Omit<Controle, 'id'>): void;
-  transferirLeito(pacienteId: string, novoLeitoId: string): void;
+  /** Leito de destino pelo NOME digitado; se não existe na sessão, é criado. */
+  transferirLeito(pacienteId: string, nomeDestino: string): void;
   arquivar(pacienteId: string, motivo: 'alta' | 'transferida', destino?: string): void;
   reabrir(pacienteId: string, leitoId: string): void;
 
@@ -136,6 +138,26 @@ export type IdentidadeLogin = Perfil;
 export function funcaoDoLogin(f: string): FuncaoUsuario {
   const m: Record<string, FuncaoUsuario> = { R1: 'mr1', R2: 'mr2', R3: 'mr3', Interno: 'interno', Staff: 'staff' };
   return m[f] ?? 'staff';
+}
+
+/**
+ * Leito pelo nome digitado (texto livre, decidido em 22/12/2026). Se a sessão já
+ * tem um leito com esse nome, usa ele; se não, cria. Não existe mais leito fixo
+ * que precise ser liberado antes de admitir.
+ */
+function comLeito(leitos: Leito[], sessaoId: string, nome: string): { leitos: Leito[]; id: string } {
+  const limpo = nome.trim();
+  const achado = leitos.find(
+    (l) => l.sessaoId === sessaoId && l.nome.trim().toLowerCase() === limpo.toLowerCase()
+  );
+  if (achado) {
+    return {
+      leitos: leitos.map((l) => (l.id === achado.id ? { ...l, ativo: true, status: 'ocupado' as const } : l)),
+      id: achado.id,
+    };
+  }
+  const novo: Leito = { id: novoId('leito'), sessaoId, nome: limpo, tipo: 'personalizado', status: 'ocupado', ativo: true };
+  return { leitos: [...leitos, novo], id: novo.id };
 }
 
 export function AppProvider({
@@ -485,8 +507,8 @@ export function AppProvider({
       mutar(
         (e) => ({
           ...e,
+          // Sem leitos fixos: eles nascem quando alguém digita o leito na admissão.
           sessoes: [...e.sessoes, nova],
-          leitos: [...e.leitos, ...leitosPadrao(nova.id)],
         }),
         auditar('alteracao_sessao', { entidade: 'sessao', valorNovo: nova.nome })
       );
@@ -532,19 +554,26 @@ export function AppProvider({
       }
     },
 
-    admitir: ({ paciente, controleInicial, exames }) => {
+    admitir: ({ paciente, controleInicial, exames, leitoNome }) => {
       const id = novoId('p');
       const agora = agoraIso();
       mutar(
-        (e) => ({
+        (e) => {
+          const leito = leitoNome?.trim()
+            ? comLeito(e.leitos, paciente.sessaoId, leitoNome)
+            : {
+                leitos: e.leitos.map((l) =>
+                  l.id === paciente.leitoId ? { ...l, status: 'ocupado' as const } : l
+                ),
+                id: paciente.leitoId ?? null,
+              };
+          return {
           ...e,
           pacientes: [
             ...e.pacientes,
-            { ...paciente, id, arquivada: false, criadoEm: agora, atualizadoEm: agora },
+            { ...paciente, leitoId: leito.id, id, arquivada: false, criadoEm: agora, atualizadoEm: agora },
           ],
-          leitos: e.leitos.map((l) =>
-            l.id === paciente.leitoId ? { ...l, status: 'ocupado' } : l
-          ),
+          leitos: leito.leitos,
           controles: controleInicial
             ? [
                 ...e.controles,
@@ -569,7 +598,8 @@ export function AppProvider({
               realizado: false,
             })),
           ],
-        }),
+          };
+        },
         auditar('admissao', { pacienteId: id, valorNovo: paciente.nome })
       );
     },
@@ -746,27 +776,29 @@ export function AppProvider({
       );
     },
 
-    transferirLeito: (pacienteId, novoLeitoId) => {
+    transferirLeito: (pacienteId, nomeDestino) => {
       mutar(
         (e) => {
           const paciente = e.pacientes.find((p) => p.id === pacienteId);
-          const antigo = paciente?.leitoId;
+          if (!paciente) return e;
+          const antigo = paciente.leitoId;
+          const destino = comLeito(e.leitos, paciente.sessaoId, nomeDestino);
+          if (destino.id === antigo) return e;
+          // O leito de origem fica livre se ninguém mais estiver nele.
+          const outraNoAntigo = e.pacientes.some(
+            (p) => p.id !== pacienteId && !p.arquivada && p.leitoId === antigo
+          );
           return {
             ...e,
             pacientes: e.pacientes.map((p) =>
-              p.id === pacienteId
-                ? { ...p, leitoId: novoLeitoId, atualizadoEm: agoraIso() }
-                : p
+              p.id === pacienteId ? { ...p, leitoId: destino.id, atualizadoEm: agoraIso() } : p
             ),
-            // A transferência libera o leito de origem de imediato.
-            leitos: e.leitos.map((l) => {
-              if (l.id === antigo) return { ...l, status: 'livre' as const };
-              if (l.id === novoLeitoId) return { ...l, status: 'ocupado' as const };
-              return l;
-            }),
+            leitos: destino.leitos.map((l) =>
+              l.id === antigo && !outraNoAntigo ? { ...l, status: 'livre' as const } : l
+            ),
           };
         },
-        auditar('transferencia_leito', { pacienteId, valorNovo: novoLeitoId })
+        auditar('transferencia_leito', { pacienteId, valorNovo: nomeDestino.trim() })
       );
     },
 

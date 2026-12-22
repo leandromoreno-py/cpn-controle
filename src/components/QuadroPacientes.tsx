@@ -91,16 +91,14 @@ export function QuadroPacientes({
       Date.now() - new Date(p.arquivadaEm).getTime() < 86_400_000
   );
 
-  const daSessao = estado.leitos.filter((l) => l.sessaoId === sessaoAtiva.id);
-  const livres = daSessao.filter((l) => l.status === 'livre' && l.ativo).length;
-  const limpeza = daSessao.filter((l) => l.status === 'limpeza').length;
-  const ocupados = daSessao.filter((l) => l.status === 'ocupado').length;
+  // Leitos são texto livre: conta-se quantos leitos diferentes estão em uso.
+  const emUso = new Set(ativas.map((p) => p.leitoId).filter(Boolean)).size;
 
   if (compacto) {
     return (
       <div style={{ padding: '12px 12px 28px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ color: 'var(--text-dim)', fontSize: 11.5 }}>
-          {ativas.length} paciente(s) · {ocupados} leitos ocupados · {livres} livres
+          {ativas.length} paciente(s) · {emUso} leito(s) em uso
         </div>
         {ativas.length === 0 && (
           <p style={{ color: 'var(--text-dim)' }}>
@@ -224,7 +222,7 @@ export function QuadroPacientes({
           Altas e transferências das últimas 24h ({arquivadas24h.length})
         </button>
         <div style={{ color: 'var(--text-dim)', fontSize: 11 }}>
-          Leitos: {ocupados} ocupados · {livres} livres · {limpeza} em limpeza
+          Leitos em uso: {emUso}
         </div>
       </div>
 

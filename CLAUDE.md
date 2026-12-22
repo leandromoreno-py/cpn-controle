@@ -189,29 +189,26 @@ errado, em vez de descobrir o alerta depois no quadro. Os alertas clínicos apar
 chip do próprio sinal vital, não como ícone solto na linha: localiza o problema no
 número.
 
-### Regras de leito
+### Regras de leito — o leito é texto livre
 
-1. **Renomear é permitido a qualquer momento**, inclusive com paciente no leito: a
-   referência é pelo id, a paciente não sai do lugar e só o rótulo muda. Em sessões
-   como alojamento conjunto, nomear os leitos é parte do trabalho. O lápis ao lado do
-   nome, dentro da caixa do leito, renomeia sem sair do quadro.
-2. **Desativar exige o leito vazio** — esse sim: um leito fora de serviço com paciente
-   dentro é contradição. Desativar não é excluir: o leito sai da lista de admissão e
-   continua no histórico.
-3. **Alta, óbito e transferência devolvem o leito como LIVRE**, pronto para a próxima
-   admissão. Segurar o leito depois da alta só atrapalha quem precisa internar alguém.
-4. "Em limpeza" continua existindo, mas é marcado **à mão** em Configurações › Leitos,
-   para quando o leito precisa mesmo ficar fora de uso por um tempo. A admissão mostra
-   um botão para liberar na hora.
-5. Admissão e transferência só **aceitam** leitos livres e ativos, mas **mostram
-   todos**, com os indisponíveis desabilitados e o motivo ao lado ("A — Maria Clara
-   S. Nunes", "J — em limpeza", "L — bloqueado"). Um leito que some da lista sem
-   explicação faz a pessoa achar que o app está quebrado; foi exatamente o que
-   aconteceu em teste.
-6. A admissão oferece um botão para liberar ali mesmo um leito em limpeza, sem
-   precisar ir às configurações.
+**Decidido em 22/12/2026**, substituindo a lista fixa (A–L + Extra) com leitos que
+precisavam ser liberados antes de admitir. Na prática o plantão chama o leito pelo que
+ele é ("12", "Corredor 2", "PPP 3"), e a lista fixa obrigava a passar por
+Configurações › Leitos antes de cada admissão.
 
-Leitos: fixos A a L, mais Extra 1 a 3, mais os que o admin criar.
+1. **Admissão, transferência (caixa do leito) e edição de dados** recebem o leito
+   **digitado** (`LeitoLivre`), com sugestões dos leitos que a sessão já usou. Se o
+   nome não existe na sessão, o leito **nasce na hora** (`comLeito`, no store); se
+   existe, a paciente vai para ele. Maiúsculas e minúsculas não contam.
+2. **Nada bloqueia.** Se o leito digitado já tem outra paciente, o campo avisa
+   ("◐ Já está com …") mas deixa salvar: quem está no plantão sabe se é erro de
+   digitação ou leito compartilhado.
+3. **Sessão nova nasce sem leitos.** Não há mais leitos fixos nem "liberar leito" na
+   admissão. Configurações › Leitos continua existindo para renomear ou desativar.
+4. **Renomear continua permitido** a qualquer momento (lápis na caixa do leito): a
+   referência é pelo id.
+5. O quadro mostra "Leitos em uso: N" (leitos diferentes com paciente ativa), e não
+   mais ocupados/livres/em limpeza.
 
 ### Exames e programações
 

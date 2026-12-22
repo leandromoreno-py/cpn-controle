@@ -5,35 +5,17 @@ import { useApp } from '../state/store';
 import { Campo, Modal, Secao, SecaoOpcional, Unidade } from './ui';
 import { agoraIso, isoComHora } from '../lib/calc';
 import { formatarIntervalo } from './LinhaPaciente';
+import { LeitoLivre, useAvisoLeito } from './LeitoLivre';
 
 const num = (v: string): number | undefined =>
   v.trim() === '' ? undefined : Number(v.replace(',', '.'));
 
 export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
-  const { estado, admitir, usuarioAtual, sessaoAtiva, liberarLeito } = useApp();
+  const { estado, admitir, usuarioAtual, sessaoAtiva } = useApp();
 
-  // A lista mostra TODOS os leitos da sessão, não só os livres: um leito que
-  // some sem explicação faz a pessoa achar que o app está quebrado.
-  const leitosDaSessao = estado.leitos.filter((l) => l.sessaoId === sessaoAtiva.id);
-  const disponiveis = leitosDaSessao.filter((l) => l.status === 'livre' && l.ativo);
-
-  const ocupantePorLeito = new Map(
-    estado.pacientes
-      .filter((p) => !p.arquivada && p.leitoId)
-      .map((p) => [p.leitoId as string, p.nome])
-  );
-
-  const motivoIndisponivel = (l: (typeof leitosDaSessao)[number]): string | null => {
-    if (!l.ativo) return 'inativo';
-    if (l.status === 'ocupado') return ocupantePorLeito.get(l.id) ?? 'ocupado';
-    if (l.status === 'limpeza') return 'em limpeza';
-    if (l.status === 'bloqueado') return l.observacao ? `bloqueado — ${l.observacao}` : 'bloqueado';
-    return null;
-  };
-
-  const emLimpeza = leitosDaSessao.filter((l) => l.status === 'limpeza' && l.ativo);
-
-  const [leitoId, setLeitoId] = useState(disponiveis[0]?.id ?? '');
+  // Leito em texto livre: digita-se o leito, e ele nasce se ainda não existir.
+  const [leitoNome, setLeitoNome] = useState('');
+  const avisoLeito = useAvisoLeito(leitoNome);
   const [nome, setNome] = useState('');
   const [idade, setIdade] = useState('');
   const [categoriaId, setCategoriaId] = useState(estado.categorias[0]?.id ?? '');
@@ -62,8 +44,7 @@ export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
   const [exameHora, setExameHora] = useState('');
   const [exames, setExames] = useState<{ texto: string; horarioProgramado?: string }[]>([]);
 
-  const semLeito = disponiveis.length === 0;
-  const valido = nome.trim().length > 2 && leitoId !== '' && categoriaId !== '';
+  const valido = nome.trim().length > 2 && leitoNome.trim() !== '' && categoriaId !== '';
 
   const salvar = () => {
     if (!valido) return;
@@ -72,7 +53,7 @@ export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
 
     const paciente: Omit<Paciente, 'id' | 'criadoEm' | 'atualizadoEm' | 'arquivada'> = {
       sessaoId: sessaoAtiva.id,
-      leitoId,
+      leitoId: null, // definido pelo leito digitado, no store
       nome: nome.trim(),
       idade: num(idade),
       categoriaId,
@@ -109,6 +90,7 @@ export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
           }
         : undefined,
       exames,
+      leitoNome,
     });
     onFechar();
   };
@@ -126,9 +108,7 @@ export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
       rodape={
         <>
           <div style={{ flex: '1 1 240px', color: 'var(--text-dim)', fontSize: 11.5 }}>
-            {semLeito
-              ? 'Nenhum leito livre: libere um leito em Configurações › Leitos antes de admitir.'
-              : `${disponiveis.length} leito(s) livre(s) disponível(is).`}
+            {valido ? '' : 'Preencha leito, nome (3+ letras) e categoria para admitir.'}
           </div>
           <div style={{ flex: '0 0 auto', display: 'flex', gap: 9 }}>
             <button type="button" className="btn" onClick={onFechar}>
@@ -142,26 +122,8 @@ export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
       }
     >
       <Secao titulo="Identificação">
-        <Campo
-          label="Leito"
-          dica={
-            semLeito
-              ? 'Nenhum leito livre nesta sessão.'
-              : `${disponiveis.length} livre(s) de ${leitosDaSessao.length}.`
-          }
-        >
-          <select value={leitoId} onChange={(e) => setLeitoId(e.target.value)} aria-label="Leito">
-            {semLeito && <option value="">Nenhum livre</option>}
-            {leitosDaSessao.map((l) => {
-              const motivo = motivoIndisponivel(l);
-              return (
-                <option key={l.id} value={l.id} disabled={motivo !== null}>
-                  {l.nome}
-                  {motivo ? ` — ${motivo}` : ''}
-                </option>
-              );
-            })}
-          </select>
+        <Campo label="Leito" dica={avisoLeito}>
+          <LeitoLivre valor={leitoNome} onChange={setLeitoNome} />
         </Campo>
         <Campo label="Nome" span={2}>
           <input value={nome} onChange={(e) => setNome(e.target.value)} aria-label="Nome da paciente" />
@@ -195,43 +157,6 @@ export function ModalAdmissao({ onFechar }: { onFechar(): void }) {
           </select>
         </Campo>
       </Secao>
-
-      {emLimpeza.length > 0 && (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 9,
-            padding: '10px 12px',
-            border: '1px solid var(--border)',
-            borderLeft: '4px solid var(--color-warn)',
-            borderRadius: 10,
-            background: 'rgba(232,163,60,0.09)',
-          }}
-        >
-          <span style={{ flex: '1 1 240px', color: 'var(--warn-text)', fontSize: 12 }}>
-            {emLimpeza.length === 1
-              ? `O leito ${emLimpeza[0].nome} está em limpeza.`
-              : `${emLimpeza.length} leitos estão em limpeza.`}{' '}
-            Libere para poder admitir nele.
-          </span>
-          {emLimpeza.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              className="btn"
-              style={{ height: 32, padding: '0 11px', fontSize: 11.5 }}
-              onClick={() => {
-                liberarLeito(l.id);
-                setLeitoId(l.id);
-              }}
-            >
-              Liberar {l.nome}
-            </button>
-          ))}
-        </div>
-      )}
 
       <Secao titulo="Obstétrico">
         <Campo label="Gestações (G)">
