@@ -13,7 +13,7 @@ configuradas pela unidade. O banner no topo do app diz isso ao usuário.
 Dois endereços, **o mesmo código e o mesmo banco** — não são dois quadros, é o
 mesmo quadro por duas portas:
 
-- https://cpn-controle.vercel.app — Vercel
+- https://centrodepartohumi.vercel.app — Vercel (projeto `cpn-controle` na Vercel; `cpn-controle.vercel.app` não aponta para nada)
 - https://leandromoreno-py.github.io/cpn-controle/ — GitHub Pages
 
 O segundo existe porque o proxy do hospital barra o GitHub; o primeiro foi a
