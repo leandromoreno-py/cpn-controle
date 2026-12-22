@@ -1,6 +1,7 @@
 # CPN Controle — contexto do projeto
 
-App de controle de pacientes para um Centro de Parto Normal (CPN). Em português do
+App de controle de pacientes para um Centro de Parto Normal (CPN). **Nome exibido: CO humi**
+(barra lateral, login, título da aba e atalhos dos outros apps); o repositório segue `cpn-controle`. Em português do
 Brasil, uso em desktop e tablet, fuso America/Fortaleza.
 
 **Ambiente de demonstração.** Nenhum dado real de paciente entra aqui enquanto o app

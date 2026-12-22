@@ -190,7 +190,7 @@ export function RegistroInicial({ onFechar }: { onFechar?: () => void }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <LogoCPN tamanho={38} raio={10} />
           <div>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>CPN Controle</h1>
+            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>CO humi</h1>
             <p style={{ margin: 0, color: 'var(--text-dim)', fontSize: 12 }}>
               Centro de Parto Normal
             </p>

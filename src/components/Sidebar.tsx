@@ -85,7 +85,7 @@ export function Sidebar({
         <LogoCPN tamanho={32} raio={9} />
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           <div style={{ color: '#fff', fontWeight: 700, fontSize: 14, lineHeight: 1.2 }}>
-            CPN Controle
+            CO humi
           </div>
           <div style={{ color: 'var(--color-plum-300)', fontSize: 11 }}>
             Centro de Parto Normal
@@ -170,7 +170,7 @@ export function Sidebar({
           {(
             [
               ['usuarios', '👥 Usuários dos três apps'],
-              ['historico', '↺ Histórico ALCON · CCG · CPN'],
+              ['historico', '↺ Histórico dos três apps'],
             ] as const
           ).map(([id, nome]) => (
             <button
@@ -201,6 +201,8 @@ export function Sidebar({
         <ModalHistorico supabase={obterCliente()} tema={TEMAS.cpn} aoFechar={() => setEquipe(null)} />
       )}
 
+      {/* Atalhos junto do rodapé, como no ALCON e no CCG. */}
+      <div style={{ marginTop: 'auto' }} />
       <AtalhosApps
         atual="cpn"
         corRotulo="var(--color-plum-300)"
@@ -211,7 +213,6 @@ export function Sidebar({
 
       <div
         style={{
-          marginTop: 'auto',
           borderTop: '1px solid var(--color-plum-800)',
           paddingTop: 14,
           display: 'flex',
